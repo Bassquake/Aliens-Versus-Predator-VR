@@ -5730,6 +5730,14 @@ const int TotalVideoModes = sizeof(VideoModeList) / sizeof(VideoModeList[0]);
    differs from RELAY_DEFAULT_SERVER; "-" stands for blank, so a player can turn a
    built-in default off. */
 #define RELAY_CONFIG_TAG "#RELAY"
+
+/* Extra Cheats "Check For Updates" (updatecheck.c). config.cfg only, like the relay:
+   the check starts at launch, before any profile is loaded. On is the default, so
+   only OFF is written. */
+#define CHECKUPDATES_CONFIG_TAG "#CHECKUPDATES"
+extern int  UpdateCheckOff;
+extern void UpdateCheck_Start(void);
+static int  UpdateCheckOffSaved = 0;   /* what config.cfg holds */
 extern char NetRelayServer[];
 extern void Net_SetRelayServer(const char *hostport);
 extern void Net_RelayProbeStart(const char *hostport, int keepShown);
@@ -5793,13 +5801,18 @@ static int RelayConfigLine(const char *line)
     return ConfigLineHasTag(line, RELAY_CONFIG_TAG);
 }
 
+static int CheckUpdatesConfigLine(const char *line)
+{
+    return ConfigLineHasTag(line, CHECKUPDATES_CONFIG_TAG);
+}
+
 /* Any of the lines this file owns. Everything else in config.cfg belongs to the
    game and has to survive a rewrite untouched. */
 static int OurConfigLine(const char *line)
 {
     return VideoModeConfigLine(line) || MirrorConfigLine(line)
         || IntroMoviesConfigLine(line) || MenuVideoConfigLine(line)
-        || RelayConfigLine(line);
+        || RelayConfigLine(line) || CheckUpdatesConfigLine(line);
 }
 
 /* Seed DesktopMirrorIndex from config.cfg. Leaves it alone if there is no line,
@@ -5984,6 +5997,49 @@ char *Relay_StatusText(void)
     default:                  return "Off (LAN)";
     }
     return text;
+}
+
+/* Seed UpdateCheckOff from config.cfg. No line means "on". */
+void LoadUpdateCheckPreference(void)
+{
+    FILE *fp;
+    char line[256];
+
+    fp = OpenGameFile(VIDEOMODE_CONFIG_FILE, FILEMODE_READONLY, FILETYPE_CONFIG);
+    if (fp == NULL) return;
+
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        int v;
+
+        if (!CheckUpdatesConfigLine(line)) continue;
+        if (sscanf(line + sizeof(CHECKUPDATES_CONFIG_TAG) - 1, "%d", &v) != 1) continue;
+        if (v == 0 || v == 1) UpdateCheckOff = !v;   /* the line stores ON (1) / OFF (0) */
+    }
+    fclose(fp);
+    UpdateCheckOffSaved = UpdateCheckOff;
+}
+
+/* Append the update-check setting. Same contract as the lines below, including
+   being called from KeyBinding::WriteToConfigFile. ON is the default, so only OFF
+   is written and turning it back on REMOVES the line. */
+void UpdateCheck_WriteConfigLine(FILE *fp)
+{
+    if (fp == NULL) return;
+    if (!UpdateCheckOff) return;
+
+    fprintf(fp, "%s 0\n", CHECKUPDATES_CONFIG_TAG);
+}
+
+/* The Extra Cheats page calls this when the player leaves it: the option is not
+   in the profile, so "Use these settings" does not cover it. Turning it on starts
+   the check if this run has not done one yet. */
+void UpdateCheck_SaveIfChanged(void)
+{
+    if (UpdateCheckOff != UpdateCheckOffSaved) {
+        SaveDeviceAndVideoModePreferences();
+        UpdateCheckOffSaved = UpdateCheckOff;
+    }
+    UpdateCheck_Start();
 }
 
 /* Append the menu-video setting. Same contract as IntroMovies_WriteConfigLine,
@@ -6256,6 +6312,7 @@ void SaveDeviceAndVideoModePreferences()
     IntroMovies_WriteConfigLine(fp);
     MenuVideo_WriteConfigLine(fp);
     Relay_WriteConfigLine(fp);
+    UpdateCheck_WriteConfigLine(fp);
     fclose(fp);
 
     /* The setting lives in config.cfg now; retire the file it used to be in. */
@@ -6508,6 +6565,8 @@ int InitSDL()
     LoadIntroMoviesPreference();
     LoadMenuVideoPreference();
     LoadRelayPreference();
+    LoadUpdateCheckPreference();
+    UpdateCheck_Start();   /* background; the main menu shows a line if newer */
 
 #ifdef AVP_XR
     /* On VR builds, always enable controller input and configure left-stick

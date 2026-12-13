@@ -274,6 +274,18 @@ extern int   VRHudSilenceTracker;
 #define AVP_VR_DIAG 0
 
 
+/* True when a VR "Show ..." HUD row (VRHudHideTracker/Health/Ammo/Silence) is set and
+   the headset is rendering, so a profile carried to a flat build never hides anything.
+   OUTSIDE the AVP_XR block below on purpose: hud.c calls it on every target, and a
+   flat build (no AVP_XR) has nothing to hide. Inside it, the flat builds failed to
+   link (2026-12-13). */
+#ifdef AVP_XR
+int VR_IsIn3DMode(void);
+#define VR_HudElementHidden(hideFlag) ((hideFlag) && VR_IsIn3DMode())
+#else
+#define VR_HudElementHidden(hideFlag) 0
+#endif
+
 #ifdef AVP_XR
 /* Clip-space HUD controls — set during MaintainHUD() in VR, reset afterwards.
    vr_hud_clip_scale: < 1.0 shrinks toward centre (1.0 = no scale).
@@ -291,9 +303,6 @@ extern float vr_eye_clip_off_y;
 void VR_Set2DViewport(void);
 /* Returns non-zero during 3D VR gameplay (eye FBOs active, not 2D menu/loading mode). */
 int VR_IsIn3DMode(void);
-/* True when a VR "Show ..." HUD row (VRHudHideTracker/Health/Ammo) is Off and the
-   headset is rendering, so a profile carried to a flat build never hides anything. */
-#define VR_HudElementHidden(hideFlag) ((hideFlag) && VR_IsIn3DMode())
 /* HMD horizontal heading for locomotion — ONE_FIXED (65536) scale sin/cos of game yaw.
  * Updated each frame from xr_views; pmove.c uses these to rotate movement velocity. */
 extern int xr_hmd_move_sin;

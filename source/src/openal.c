@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <SDL3/SDL.h>   /* SDL_Log; other platforms got it indirectly, Linux did not */
 
 #include "al.h"
 #include "alc.h"

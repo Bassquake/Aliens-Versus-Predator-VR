@@ -277,6 +277,10 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 			case TEXTSTRING_VRHUDSILENCETRACKER_HELP:return "Mutes the motion tracker's clicks and pings, and stops the controller pulsing when it picks something up.";
 			case TEXTSTRING_VRHUDSILENCETRACKER_NO:  return "No (Default)";
 			case TEXTSTRING_VRHUDSILENCETRACKER_YES: return "Yes";
+			case TEXTSTRING_CHECKUPDATES:         return "Check For Updates";
+			case TEXTSTRING_CHECKUPDATES_HELP:    return "At startup, ask GitHub whether a newer version has been released. If one has, the main menu says so.";
+			case TEXTSTRING_CHECKUPDATES_ON:      return "On (Default)";
+			case TEXTSTRING_CHECKUPDATES_OFF:     return "Off";
 			case TEXTSTRING_LEFTSTICKDEADZONE:     return "Left Joystick X Deadzone";
 			case TEXTSTRING_LEFTSTICKDEADZONE_Y:   return "Left Joystick Y Deadzone";
 			case TEXTSTRING_LEFTSTICKDEADZONE_Y_HELP:return "How far the left stick must be pushed forward or back before it registers. Applies to VR controllers and to a gamepad, and stays with the left stick if the sticks are swapped.";

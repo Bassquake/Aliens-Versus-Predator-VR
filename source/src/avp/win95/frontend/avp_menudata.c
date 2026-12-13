@@ -96,6 +96,7 @@ extern int VRHudHideTracker;
 extern int VRHudHideHealth;
 extern int VRHudHideAmmo;
 extern int VRHudSilenceTracker;
+extern int UpdateCheckOff;
 extern int HUDInsetLevel;
 /* "Swap Joysticks" - one setting, shown on General VR Configuration and on the flat
    Joystick Configuration screen. A single global rather than an array indexed by
@@ -1246,6 +1247,10 @@ static AVPMENU_ELEMENT AvPMenu_Cheats[] =
 
 	{AVPMENU_ELEMENT_RESETCHEATS,	{TEXTSTRING_CHEATS_RESET},	{0},{0},{0},	TEXTSTRING_CHEATS_RESET_HELP},
 	{AVPMENU_ELEMENT_SAVESETTINGS,	{TEXTSTRING_AVOPTIONS_USETHESESETTINGS},	{0},{0},{0},	TEXTSTRING_AVOPTIONS_USETHESESETTINGS_HELP},
+	/* Not a cheat: it lives here beside the Version row it relates to. Kept in
+	   config.cfg, not the profile, and saved when the player leaves this page
+	   (UpdateCheck_SaveIfChanged). Reset Cheats leaves it alone. */
+	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_CHECKUPDATES},	{1}, {&UpdateCheckOff},	{TEXTSTRING_CHECKUPDATES_ON},	TEXTSTRING_CHECKUPDATES_HELP},
 	/* Read-only: a one-entry TEXTSLIDER whose value never moves, greyed out and
 	   skipped by the cursor via MenuElementIsDisabled (which matches on the
 	   TEXTSTRING_VERSION label, so the row is inert wherever it is placed). There is

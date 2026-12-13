@@ -39,6 +39,7 @@ extern "C" void DesktopMirror_WriteConfigLine(FILE *pFile);
 extern "C" void IntroMovies_WriteConfigLine(FILE *pFile);
 extern "C" void MenuVideo_WriteConfigLine(FILE *pFile);
 extern "C" void Relay_WriteConfigLine(FILE *pFile);
+extern "C" void UpdateCheck_WriteConfigLine(FILE *pFile);
 
 /* Version settings ************************************************/
 
@@ -424,6 +425,7 @@ void KeyBinding :: WriteToConfigFile(char* Filename)
 	IntroMovies_WriteConfigLine(pFile);
 	MenuVideo_WriteConfigLine(pFile);
 	Relay_WriteConfigLine(pFile);
+	UpdateCheck_WriteConfigLine(pFile);
 
 	fclose(pFile);
 

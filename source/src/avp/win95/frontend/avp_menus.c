@@ -86,6 +86,8 @@ extern int DirectPlay_Disconnect(void);
 extern void MakeJoiningMenu(const char *error);
 extern const char *Net_RelayError(void);
 extern void Relay_SaveIfChanged(void);
+extern void UpdateCheck_SaveIfChanged(void);
+extern const char *UpdateCheck_NewVersion(void);
 
 extern void ShowSplashScreens(void);
 extern void Show_WinnerScreen(void);
@@ -956,6 +958,9 @@ static void SetupNewMenu(enum AVPMENU_ID menuID)
 	   leaves its page, whichever way they go. */
 	if (previousMenuID == AVPMENU_MULTIPLAYER && menuID != AVPMENU_MULTIPLAYER)
 		Relay_SaveIfChanged();
+	/* "Check For Updates" is in config.cfg, not the profile: same treatment. */
+	if (previousMenuID == AVPMENU_CHEATS && menuID != AVPMENU_CHEATS)
+		UpdateCheck_SaveIfChanged();
 
 	/* A binding row left on an "(Already Used)" control is unbound on the way out. */
 	Bind_ResolveAlreadyUsed();
@@ -2441,6 +2446,12 @@ static void RenderHelpString()
 	}
 #endif
 
+	/* The main menu's "new version" line (updatecheck.c), under the help text. Only
+	   on the main menu, and only once a newer release has actually been found. */
+	const char *newVersion = (AvPMenus.CurrentMenu == AVPMENU_MAIN
+	                          && AvPMenus.MenusState == MENUSSTATE_MAINMENUS)
+	                         ? UpdateCheck_NewVersion() : NULL;
+
 	if(helpString!=TEXTSTRING_BLANK && AvPMenus.MenusState != MENUSSTATE_INGAMEMENUS)
 	{
 		RECT area;
@@ -2450,9 +2461,26 @@ static void RenderHelpString()
 		area.right=MENU_RIGHTXEDGE;
 		area.top=420;
 		area.bottom=ScreenDescriptorBlock.SDB_Height;
+		/* The text is centred vertically in its area, so with the update line
+		   showing, the help keeps the upper part and the line takes the bottom. */
+		if (newVersion) area.bottom -= HUD_FONT_HEIGHT + 4;
 
 		RenderSmallFontString_Wrapped(GetTextString(helpString),&area,BRIGHTNESS_OF_HIGHLIGHTED_ELEMENT,0,0);
 
+	}
+
+	if (newVersion)
+	{
+		RECT area;
+		char text[96];
+
+		snprintf(text, sizeof text,
+		             "Version %s is available. Get it from the Releases page on GitHub.", newVersion);
+		area.left=MENU_LEFTXEDGE;
+		area.right=MENU_RIGHTXEDGE;
+		area.bottom=ScreenDescriptorBlock.SDB_Height;
+		area.top=area.bottom - (HUD_FONT_HEIGHT + 4);
+		RenderSmallFontString_Wrapped(text,&area,BRIGHTNESS_OF_HIGHLIGHTED_ELEMENT,0,0);
 	}
 }
 

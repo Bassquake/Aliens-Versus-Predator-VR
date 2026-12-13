@@ -3,11 +3,12 @@
 This is based on the code from _atsb_ over at [atsb/NakedAvP](https://github.com/atsb/NakedAVP) v1.2.3. Game asset files are NOT included. Instructions on how to add them can be found below. I'm not primarily a programmer, this was done with a lot of help from various AI like Claude, Copilot and Gemini.
 
 > [!TIP]
-> Check the new 1.4 update on releases page. A 7 min YouTube video about v1.0 can be found [here](https://youtu.be/Qk7m4Clpcos).
+> Check the new 1.5 update on releases page. A 7 min YouTube video about v1.0 can be found [here](https://youtu.be/Qk7m4Clpcos).
 
-## What's new in 1.4?
-- Added **Environment Reverb** option in **Audio/Video Options** menu to reflect the original games EAX audio. You can choose different strengths or off. Gives it a new dimension!
-- Moved antialiasing options to **Audio/Video Options** > **Details Levels Menu** due to running out of space.
+## What's new in 1.5?
+- Added options to hide HUD elements on screen. Go to Controls > VR Comfort & Display. There you can turn off the tracker, ammo and health/Armour.
+- Fix framerate options for Quest 2 and above. They should now show all available options even 207Hz for Quest 3 if you're on Horizon OS 2.7 and above. This means I have had to make a separate Quest 1 build apk which is always 72Hz.
+- App can check for new updates and download and update in-app too. Go to Extra Cheats menu for the options.
 
 > [!TIP]
 > Re-center your view (hold Meta button) while standing before starting a level so things aren’t small! There is Sitting Mode option in VR Controls.

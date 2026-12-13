@@ -1,5 +1,4 @@
 import com.android.build.api.variant.FilterConfiguration
-import com.android.build.gradle.internal.api.ApkVariantOutputImpl
 import java.io.FileInputStream
 import java.util.Properties
 import kotlin.apply
@@ -35,6 +34,10 @@ android {
         // value at this level would be dead config that looks authoritative.
         minSdk = 24
         targetSdk = 32
+        // com.oculus.supportedDevices, set per flavor below; see the note in
+        // src/main/AndroidManifest.xml. Empty here only so the phone flavor (which
+        // strips the line) still has a value to substitute.
+        manifestPlaceholders["oculusSupportedDevices"] = ""
         versionCode = 15
         versionName = "1.4"
 
@@ -111,6 +114,29 @@ android {
             applicationId = "com.bassquake.quest.avpvr"
             // arm64-v8a only — enforced by the androidComponents block below. Every
             // Quest headset is 64-bit ARM, so there is no 32-bit device to serve.
+            //
+            // Every current headset, so each one gets its own full refresh-rate list.
+            // NOT "quest": a Quest 1 aborts on the quest3 tokens anyway, and it has its
+            // own flavor below.
+            manifestPlaceholders["oculusSupportedDevices"] = "quest2|questpro|quest3|quest3s"
+        }
+        create("quest1") {
+            dimension = "device"
+            // The original Quest, as its own APK. Its v50-era runtime SIGABRTs on a
+            // supportedDevices token it does not know, so this lists only the ones it
+            // does. Same applicationId as quest, so it uses the same assets folder and
+            // profiles, and installing one replaces the other. Otherwise identical to
+            // quest (same native build, arm64-v8a only).
+            applicationId = "com.bassquake.quest.avpvr"
+            manifestPlaceholders["oculusSupportedDevices"] = "quest|quest2|questpro"
+            // Keep requesting OpenXR 1.0.0 here. The quest flavor asks for 1.0.63 (which
+            // unlocks a Quest 3's extended refresh rates), and the v50 Quest 1 runtime
+            // has no use for it. See app_info.apiVersion in main.c.
+            externalNativeBuild {
+                cmake {
+                    cFlags += "-DAVP_XR_API_PATCH_0"
+                }
+            }
         }
         create("android") {
             dimension = "device"
@@ -179,19 +205,11 @@ android {
             dimension = "device"
         }
     }*/
-    // SET VERSION CODE FOR SEPARATE 32bit/64bit APKS
+    // The per-ABI VERSION CODE is set in the androidComponents block at the bottom,
+    // not here: done here through the legacy versionCodeOverride it raced the new
+    // Variant API, and the Quest's 64-bit APK came out with the 32-bit code
+    // (151 instead of 152) on some builds, which then refused to install over a 152.
     android.applicationVariants.all {
-        outputs.forEach { output ->
-            // Explicitly cast to the Implementation class to access the ABI filter
-            val variantOutput = output as? ApkVariantOutputImpl
-            val abi = variantOutput?.getFilter(com.android.build.OutputFile.ABI)
-
-            if (abi != null) {
-                val abiMultiplier = if (abi == "arm64-v8a") 2 else 1
-                val baseVersionCode = versionCode ?: 0
-                variantOutput.versionCodeOverride = baseVersionCode * 10 + abiMultiplier
-            }
-        }
         // COPY FINAL APKS TO build/android FOLDER
         val variant = this
         val variantName = variant.name.capitalize()
@@ -212,7 +230,7 @@ android {
                 // named: the VR build is avpvr, the flat one avp. The flat APK used to be
                 // avpvr-... too, which claimed VR for a build that has XR compiled out
                 // (-DAVP_DISABLE_XR=ON).
-                val namePrefix = if (variant.flavorName == "quest") "avpvr" else "avp"
+                val namePrefix = if (variant.flavorName == "quest" || variant.flavorName == "quest1") "avpvr" else "avp"
                 val targetFileName = "$namePrefix-$versionName-${output.name}.apk"
 
                 // 1. Rename the file in the default build folder
@@ -250,13 +268,25 @@ android {
 // layout (splits ignore what libs exist) can do. The android flavor is untouched and
 // still produces both APKs.
 androidComponents {
-    onVariants(selector().withFlavor("device" to "quest")) { variant ->
+    onVariants(selector().all()) { variant ->
+        // Both headset flavors (quest, quest1); the phone flavor keeps both ABIs.
+        val headset = variant.flavorName == "quest" || variant.flavorName == "quest1"
         variant.outputs.forEach { output ->
             val abi = output.filters
                 .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
                 ?.identifier
-            if (abi != null && abi != "arm64-v8a") {
-                output.enabled.set(false)
+            if (abi != null) {
+                // SEPARATE 32bit/64bit VERSION CODES: versionCode*10 + 2 for arm64-v8a,
+                // + 1 for armeabi-v7a, so the 64-bit APK always wins an upgrade.
+                //
+                // A headset variant gets +2 on EVERY output, the disabled v7a one too:
+                // AGP builds the packaged manifest from it regardless, and with +1 there
+                // the shipped arm64 APK came out as 151 instead of 152.
+                val base = output.versionCode.orNull ?: 0
+                output.versionCode.set(base * 10 + if (headset || abi == "arm64-v8a") 2 else 1)
+                if (headset && abi != "arm64-v8a") {
+                    output.enabled.set(false)
+                }
             }
         }
     }

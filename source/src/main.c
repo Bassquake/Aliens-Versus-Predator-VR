@@ -1170,6 +1170,26 @@ static void vr_enumerate_refresh_rates(void)
     }
     if (got > VR_MAX_REFRESH_RATES) got = VR_MAX_REFRESH_RATES;
 
+    /* Drop rates below 72 Hz. Meta reserves 60 Hz for media players (a Store rule, not
+       a runtime one), and Horizon OS v209 lists it for a Quest 2, and for any headset
+       treated as an original Quest. It is too low for a game in a headset, and the
+       Battery Saver probe below relies on the lowest entry being 72. */
+    {
+        uint32_t k, kept = 0;
+        for (k = 0; k < got; k++) {
+            if (vr_refresh_rates[k] < 71.5f) {
+                SDL_Log("XR: not offering %.0f Hz (below 72)", vr_refresh_rates[k]);
+                continue;
+            }
+            vr_refresh_rates[kept++] = vr_refresh_rates[k];
+        }
+        if (kept == 0) {
+            SDL_Log("XR: no refresh rate of 72 Hz or more - using the fixed fallback list");
+            return;
+        }
+        got = kept;
+    }
+
     /* The runtime is not required to return these in order, and the menu reads
        far better ascending. Insertion sort — the list is a handful of entries. */
     for (i = 1; i < (int)got; i++) {
@@ -2644,8 +2664,19 @@ static bool init_xr_instance(void)
      * XR_ERROR_API_VERSION_UNSUPPORTED and the app fell back to no-XR (black screen +
      * 3-dot compositor spinner, dead controllers). This app only uses core 1.0 plus
      * KHR/FB extensions that exist in 1.0, and 1.1 runtimes accept a 1.0 request, so
-     * this works on both old and new headsets. */
+     * this works on both old and new headsets.
+     *
+     * The PATCH is 63 on the Quest build (2026-12-13): Meta's runtime compares only
+     * the major version and the patch, and from 1.0.63 a Quest 3 adds 96/100/144/180/
+     * 200/207 Hz to xrEnumerateDisplayRefreshRatesFB (with quest3 in the manifest's
+     * supportedDevices). The quest1 flavor defines AVP_XR_API_PATCH_0 and keeps 1.0.0
+     * for the v50 runtime; desktop PCVR keeps 1.0.0 too, since only Meta's Android
+     * runtime looks at the patch. If 1.0.63 is refused, it retries with 1.0.0 below. */
+#if defined(__ANDROID__) && !defined(AVP_XR_API_PATCH_0)
+    app_info.apiVersion = XR_MAKE_VERSION(1, 0, 63);
+#else
     app_info.apiVersion = XR_MAKE_VERSION(1, 0, 0);
+#endif
 
     XrInstanceCreateInfo ci = { XR_TYPE_INSTANCE_CREATE_INFO };
 #ifdef __ANDROID__
@@ -2657,6 +2688,20 @@ static bool init_xr_instance(void)
     ci.enabledExtensionNames    = extensions;
 
     XrResult result = pfn_xrCreateInstance(&ci, &xr_instance);
+    if (result == XR_ERROR_API_VERSION_UNSUPPORTED
+        && app_info.apiVersion != XR_MAKE_VERSION(1, 0, 0)) {
+        /* A loader or runtime that will not take 1.0.63: fall back to plain 1.0,
+           losing only the extended refresh rates. */
+        SDL_Log("XR: OpenXR 1.0.%u refused, retrying with 1.0.0",
+                (unsigned)XR_VERSION_PATCH(app_info.apiVersion));
+        app_info.apiVersion = XR_MAKE_VERSION(1, 0, 0);
+        ci.applicationInfo  = app_info;
+        result = pfn_xrCreateInstance(&ci, &xr_instance);
+    }
+    SDL_Log("XR: requested OpenXR %u.%u.%u",
+            (unsigned)XR_VERSION_MAJOR(app_info.apiVersion),
+            (unsigned)XR_VERSION_MINOR(app_info.apiVersion),
+            (unsigned)XR_VERSION_PATCH(app_info.apiVersion));
     if (XR_FAILED(result)) {
         SDL_Log("XR: xrCreateInstance failed: %d", (int)result);
         return false;
@@ -3972,8 +4017,19 @@ static void apply_refresh_rate_if_changed(void)
     static int probe_state  = 0;   /* 0=start, 1=waiting, 2=done */
     static int probe_frames = 0;
     if (probe_state != 2) {
+        /* Only when the headset LISTS 90 Hz. Asking for a rate the runtime does not
+           offer is refused, the panel stays at 72, and the probe would report Battery
+           Saver when there is none - which is what a Quest 3 showed when Horizon OS
+           v209 restricted the app to 72 Hz (2026-12-13). */
+        int has90 = (VR_GetRefreshRateCount() == 0);   /* no list: keep the old probe */
+        {
+            int k;
+            for (k = 0; k < VR_GetRefreshRateCount(); k++)
+                if (VR_GetRefreshRateByIndex(k) > 89.5f && VR_GetRefreshRateByIndex(k) < 90.5f)
+                    has90 = 1;
+        }
         if (!pfn_xrRequestDisplayRefreshRateFB || !pfn_xrGetDisplayRefreshRateFB
-            || VRRefreshRateIndex > 0) {
+            || VRRefreshRateIndex > 0 || !has90) {
             probe_state = 2;                 /* nothing to probe; fall through to apply */
         } else if (probe_state == 0) {
             pfn_xrRequestDisplayRefreshRateFB(xr_session, 90.0f);

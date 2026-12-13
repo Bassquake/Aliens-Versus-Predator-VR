@@ -38,8 +38,8 @@ android {
         // src/main/AndroidManifest.xml. Empty here only so the phone flavor (which
         // strips the line) still has a value to substitute.
         manifestPlaceholders["oculusSupportedDevices"] = ""
-        versionCode = 15
-        versionName = "1.4"
+        versionCode = 16
+        versionName = "1.5"
 
         externalNativeBuild {
             cmake {

@@ -19,6 +19,9 @@
     <ClCompile Include="K:\Coding\Aliens-Versus-Predator-VR\source\src\net.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="K:\Coding\Aliens-Versus-Predator-VR\source\src\updatecheck.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="K:\Coding\Aliens-Versus-Predator-VR\source\src\frustum.c">
       <Filter>Source Files</Filter>
     </ClCompile>

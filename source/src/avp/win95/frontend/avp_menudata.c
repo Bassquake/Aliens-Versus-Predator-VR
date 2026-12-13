@@ -1257,7 +1257,8 @@ static AVPMENU_ELEMENT AvPMenu_Cheats[] =
 	   no display-only element type in this menu system, and a slider that cannot
 	   slide is the least invasive way to get one. */
 	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_VERSION},	{0}, {&MenuVersionValue},	{TEXTSTRING_VERSION_VALUE}},
-	{AVPMENU_ELEMENT_ENDOFMENU}
+	{AVPMENU_ELEMENT_ENDOFMENU},
+	{AVPMENU_ELEMENT_ENDOFMENU}  /* spare: room for the Download And Install row (CheatsMenu_ApplyUpdateRow) */
 };
 
 static AVPMENU_ELEMENT AvPMenu_CheatOptions[] =

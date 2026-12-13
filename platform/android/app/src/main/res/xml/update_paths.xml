@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-game update (updatecheck.c): lets the installer read the downloaded
+     avp-update.apk from the app's external files folder through a content:// URI. -->
+<paths>
+    <external-files-path name="update" path="." />
+</paths>

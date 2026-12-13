@@ -88,6 +88,11 @@ extern const char *Net_RelayError(void);
 extern void Relay_SaveIfChanged(void);
 extern void UpdateCheck_SaveIfChanged(void);
 extern const char *UpdateCheck_NewVersion(void);
+extern int  UpdateInstall_Available(void);
+extern void UpdateInstall_Select(void);
+extern const char *UpdateInstall_RowText(void);
+static int  CheatsMenu_ApplyUpdateRow(void);
+static void CountMenuElements(void);
 
 extern void ShowSplashScreens(void);
 extern void Show_WinnerScreen(void);
@@ -820,6 +825,9 @@ extern void AvP_UpdateMenus(void)
 
 
 
+	/* The update check finishes in the background: show its row the moment it does. */
+	if (CheatsMenu_ApplyUpdateRow()) CountMenuElements();
+
 	/* render menu; episode select goes through a separate system */
 	switch (AvPMenus.CurrentMenu)
 	{
@@ -947,6 +955,64 @@ extern void AvP_UpdateMenus(void)
 #endif
 	ActUponUsersInput();
 
+}
+
+/* count the number of elements in the menu */
+static void CountMenuElements(void)
+{
+	AVPMENU_ELEMENT *elementPtr = AvPMenus.MenuElements;
+	AvPMenus.NumberOfElementsInMenu=0;
+	AvPMenus.MenuHeight=0;
+	do
+	{
+		elementPtr->Brightness = BRIGHTNESS_OF_DARKENED_ELEMENT;
+
+		AvPMenus.MenuHeight += HeightOfMenuElement(elementPtr);
+
+		AvPMenus.NumberOfElementsInMenu++;
+		elementPtr++;
+	}
+	while(elementPtr->ElementID != AVPMENU_ELEMENT_ENDOFMENU);
+
+	if (AvPMenus.CurrentlySelectedElement >= AvPMenus.NumberOfElementsInMenu)
+		AvPMenus.CurrentlySelectedElement = AvPMenus.NumberOfElementsInMenu-1;
+}
+
+/* Extra Cheats' "Download And Install" row (Android, updatecheck.c) sits just
+   above the Version row, and only while an update can be installed. AvPMenu_Cheats
+   ends with a spare ENDOFMENU, so the row is put in by moving Version down one and
+   taken out by moving it back. Returns 1 if the menu changed. */
+static int CheatsMenu_ApplyUpdateRow(void)
+{
+	static AVPMENU_ELEMENT updateRow =
+		{AVPMENU_ELEMENT_INSTALLUPDATE, {TEXTSTRING_BLANK}, {0},{0},{0}, TEXTSTRING_INSTALLUPDATE_HELP};
+	AVPMENU_ELEMENT *m = AvPMenus.MenuElements;
+	int q = 0, want, have;
+
+	if (AvPMenus.CurrentMenu != AVPMENU_CHEATS)
+		return 0;
+	while (m[q].ElementID != AVPMENU_ELEMENT_ENDOFMENU
+	       && !(m[q].ElementID == AVPMENU_ELEMENT_TEXTSLIDER && m[q].a.TextDescription == TEXTSTRING_VERSION))
+		q++;
+	if (m[q].ElementID == AVPMENU_ELEMENT_ENDOFMENU || m[q+1].ElementID != AVPMENU_ELEMENT_ENDOFMENU)
+		return 0;
+
+	want = UpdateInstall_Available();
+	have = (q > 0 && m[q-1].ElementID == AVPMENU_ELEMENT_INSTALLUPDATE);
+	if (want && !have)
+	{
+		if (m[q+2].ElementID != AVPMENU_ELEMENT_ENDOFMENU) return 0;   /* no spare */
+		m[q+1] = m[q];
+		m[q] = updateRow;
+		return 1;
+	}
+	if (!want && have)
+	{
+		m[q-1] = m[q];
+		m[q].ElementID = AVPMENU_ELEMENT_ENDOFMENU;
+		return 1;
+	}
+	return 0;
 }
 
 static void SetupNewMenu(enum AVPMENU_ID menuID)
@@ -1323,22 +1389,8 @@ static void SetupNewMenu(enum AVPMENU_ID menuID)
 			break;
 	}
 
-	/* count the number of elements in the menu */
-	{
-		AVPMENU_ELEMENT *elementPtr = AvPMenus.MenuElements;
-		AvPMenus.NumberOfElementsInMenu=0;
-		AvPMenus.MenuHeight=0;
-		do
-		{
-			elementPtr->Brightness = BRIGHTNESS_OF_DARKENED_ELEMENT;
-
-			AvPMenus.MenuHeight += HeightOfMenuElement(elementPtr);
-
-			AvPMenus.NumberOfElementsInMenu++;
-			elementPtr++;
-		}
-		while(elementPtr->ElementID != AVPMENU_ELEMENT_ENDOFMENU);
-	}       
+	CheatsMenu_ApplyUpdateRow();
+	CountMenuElements();
 
 	switch(menuID)
 	{
@@ -2448,7 +2500,8 @@ static void RenderHelpString()
 
 	/* The main menu's "new version" line (updatecheck.c), under the help text. Only
 	   on the main menu, and only once a newer release has actually been found. */
-	const char *newVersion = (AvPMenus.CurrentMenu == AVPMENU_MAIN
+	const char *newVersion = ((AvPMenus.CurrentMenu == AVPMENU_MAIN
+	                           || AvPMenus.CurrentMenu == AVPMENU_MAIN_WITHCHEATS)
 	                          && AvPMenus.MenusState == MENUSSTATE_MAINMENUS)
 	                         ? UpdateCheck_NewVersion() : NULL;
 
@@ -2474,8 +2527,12 @@ static void RenderHelpString()
 		RECT area;
 		char text[96];
 
+		/* Android can install it itself, from the row in Extra Cheats. */
 		snprintf(text, sizeof text,
-		             "Version %s is available. Get it from the Releases page on GitHub.", newVersion);
+		         UpdateInstall_Available()
+		             ? "Version %s is available. Install it from Extra Cheats."
+		             : "Version %s is available. Get it from the Releases page on GitHub.",
+		         newVersion);
 		area.left=MENU_LEFTXEDGE;
 		area.right=MENU_RIGHTXEDGE;
 		area.bottom=ScreenDescriptorBlock.SDB_Height;
@@ -4160,6 +4217,12 @@ static void InteractWithMenuElement(enum AVPMENU_ELEMENT_INTERACTION_ID interact
 			}
 			break;
 		}
+		case AVPMENU_ELEMENT_INSTALLUPDATE:
+		{
+			if (interactionID == AVPMENU_ELEMENT_INTERACTION_SELECT)
+				UpdateInstall_Select();
+			break;
+		}
 		case AVPMENU_ELEMENT_RESETCHEATS:
 		{
 			if (interactionID == AVPMENU_ELEMENT_INTERACTION_SELECT)
@@ -4328,6 +4391,12 @@ static void RenderMenuElement(AVPMENU_ELEMENT *elementPtr, int e, int y)
 		{
 			char *textPtr = GetTextString(elementPtr->a.TextDescription);
 			RenderText(textPtr,MENU_CENTREX,y,elementPtr->Brightness,AVPMENUFORMAT_CENTREJUSTIFIED);
+			break;
+		}
+		case AVPMENU_ELEMENT_INSTALLUPDATE:
+		{
+			/* The row's text is its status: downloading, failed, and so on. */
+			RenderText((char *)UpdateInstall_RowText(),MENU_CENTREX,y,elementPtr->Brightness,AVPMENUFORMAT_CENTREJUSTIFIED);
 			break;
 		}
 		#if 0

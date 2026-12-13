@@ -47,6 +47,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- In-game update: hand a downloaded release APK to the installer (updatecheck.c) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- OpenXR permissions (for runtime broker communication) -->
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
@@ -121,5 +123,15 @@
             </intent-filter>
         </activity>
         <meta-data android:name="pvr.app.type" android:value="vr" />
+        <!-- In-game update: shares the downloaded APK with the installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>

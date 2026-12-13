@@ -281,6 +281,7 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 			case TEXTSTRING_CHECKUPDATES_HELP:    return "At startup, ask GitHub whether a newer version has been released. If one has, the main menu says so.";
 			case TEXTSTRING_CHECKUPDATES_ON:      return "On (Default)";
 			case TEXTSTRING_CHECKUPDATES_OFF:     return "Off";
+			case TEXTSTRING_INSTALLUPDATE_HELP:   return "Download the new version and open the installer, where you confirm the update. Game files, settings and profiles are kept. The first time, switch on Allow from this source, then select this again.";
 			case TEXTSTRING_LEFTSTICKDEADZONE:     return "Left Joystick X Deadzone";
 			case TEXTSTRING_LEFTSTICKDEADZONE_Y:   return "Left Joystick Y Deadzone";
 			case TEXTSTRING_LEFTSTICKDEADZONE_Y_HELP:return "How far the left stick must be pushed forward or back before it registers. Applies to VR controllers and to a gamepad, and stays with the left stick if the sticks are swapped.";

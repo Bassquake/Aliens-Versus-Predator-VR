@@ -17,7 +17,18 @@
  *
  * Off switch: "Check For Updates" in Extra Cheats (UpdateCheckOff), stored in
  * config.cfg as "#CHECKUPDATES 0" (main.c), because the check runs before any
- * profile is loaded. Off also hides a result already fetched. */
+ * profile is loaded. Off also hides a result already fetched.
+ *
+ * ANDROID ALSO INSTALLS (UpdateInstall_*): the release's asset list is searched for
+ * this build's own APK (quest / quest1 / phone arm64 / phone v7a, by file-name
+ * suffix), and the main menu gains a "Download And Install" row. Selecting it
+ * downloads the APK into the files folder and hands it to the system installer
+ * (MainActivity.updateInstallApk), where the player confirms. The first time,
+ * Android needs "Install unknown apps" allowed for the game: the row opens that
+ * page instead, and the player selects the row again afterwards. Verified on a
+ * Quest 2 (2026-12-13): the panels appear over the game, and assets, config.cfg
+ * and profiles survive the update. Needs the same signing key and a higher
+ * versionCode in every release, and each release must carry all four APKs. */
 
 /* popen/pclose are POSIX, not C: glibc hides them without a feature macro. Must
    come before ANY include (main.c learned this with dladdr). */
@@ -40,20 +51,37 @@
 
 #ifdef __ANDROID__
 #include <jni.h>
+#include <sys/system_properties.h>
+
+/* This build's APK in a release's asset list, by the end of its file name. "-quest-"
+   cannot match "-quest1-". */
+#if defined(AVP_DISABLE_XR)
+#  if defined(__aarch64__)
+#    define UPDATE_APK_SUFFIX "-android-arm64-v8a-release.apk"
+#  else
+#    define UPDATE_APK_SUFFIX "-android-armeabi-v7a-release.apk"
+#  endif
+#elif defined(AVP_XR_API_PATCH_0)
+#  define UPDATE_APK_SUFFIX "-quest1-arm64-v8a-release.apk"
+#else
+#  define UPDATE_APK_SUFFIX "-quest-arm64-v8a-release.apk"
+#endif
+#define UPDATE_APK_FILE "avp-update.apk"
 #endif
 
 #define UPDATE_HOST "api.github.com"
 #define UPDATE_PATH "/repos/Bassquake/Aliens-Versus-Predator-VR/releases/latest"
 #define UPDATE_URL  "https://" UPDATE_HOST UPDATE_PATH
 #define UPDATE_TIMEOUT_MS 10000
-/* tag_name sits near the top of the reply, so the rest (the release notes, the asset
-   list) can be cut off unread. */
-#define UPDATE_MAX_REPLY  (64 * 1024)
+/* tag_name and the asset list come before the release notes; 1.4's reply was
+   ~25 KB in all. */
+#define UPDATE_MAX_REPLY  (256 * 1024)
 
 int UpdateCheckOff = 0;   /* Extra Cheats "Check For Updates": 0 = On (default), 1 = Off */
 
 static SDL_AtomicInt s_state;   /* 0 = not started, 1 = running, 2 = done */
 static char s_newVersion[32];   /* written before s_state becomes 2, read only after */
+static char s_apkUrl[512];      /* Android: this build's APK in that release, or "" */
 
 /* ---- fetch: fills buf (NUL-terminated), returns bytes read or -1 ---------------- */
 
@@ -236,12 +264,46 @@ static int FindTag(const char *json, char *out, int cap)
     return (*p == '"' && n > 0);
 }
 
+#ifdef __ANDROID__
+/* The browser_download_url of the asset whose name ends in UPDATE_APK_SUFFIX. */
+static void FindApkUrl(const char *json, char *out, int cap)
+{
+    const char *p = json;
+    out[0] = '\0';
+    while ((p = strstr(p, "\"browser_download_url\"")) != NULL) {
+        const char *q;
+        int n = 0;
+        p += 22;
+        while (*p == ' ' || *p == ':') p++;
+        if (*p++ != '"') continue;
+        q = p;
+        while (*q && *q != '"') q++;
+        n = (int)(q - p);
+        if (n < cap && n >= (int)sizeof(UPDATE_APK_SUFFIX) - 1
+            && memcmp(q - (sizeof(UPDATE_APK_SUFFIX) - 1), UPDATE_APK_SUFFIX,
+                      sizeof(UPDATE_APK_SUFFIX) - 1) == 0) {
+            memcpy(out, p, (size_t)n);
+            out[n] = '\0';
+            return;
+        }
+        p = q;
+    }
+}
+#endif
+
 static int SDLCALL UpdateCheckThread(void *unused)
 {
     char *reply = (char *)SDL_malloc(UPDATE_MAX_REPLY);
     char tag[32];
-    /* AVP_UPDATE_LOCAL pretends this build is another version, for testing the line. */
+    /* AVP_UPDATE_LOCAL pretends this build is another version, for testing the line.
+       On Android, where nothing can set an environment variable, the same comes from
+       "adb shell setprop debug.avp.update_local 1.0". */
     const char *local = SDL_getenv("AVP_UPDATE_LOCAL");
+#ifdef __ANDROID__
+    static char prop[PROP_VALUE_MAX];
+    if ((!local || !*local) && __system_property_get("debug.avp.update_local", prop) > 0)
+        local = prop;
+#endif
     (void)unused;
     if (!local || !*local) local = AVP_VERSION_STRING;
 
@@ -251,6 +313,11 @@ static int SDLCALL UpdateCheckThread(void *unused)
             while (*t == 'v' || *t == 'V') t++;
             SDL_strlcpy(s_newVersion, t, sizeof s_newVersion);
             SDL_Log("UPDATE: %s is available (this build is %s)", s_newVersion, local);
+#ifdef __ANDROID__
+            FindApkUrl(reply, s_apkUrl, sizeof s_apkUrl);
+            SDL_Log("UPDATE: %s", s_apkUrl[0] ? s_apkUrl
+                                  : "release has no " UPDATE_APK_SUFFIX ", no in-game install");
+#endif
         } else {
             SDL_Log("UPDATE: up to date (latest release %s, this build %s)", tag, local);
         }
@@ -269,6 +336,16 @@ void UpdateCheck_Start(void)
     SDL_Thread *t;
     if (UpdateCheckOff) return;
     if (!SDL_CompareAndSwapAtomicInt(&s_state, 0, 1)) return;
+#ifdef __ANDROID__
+    {   /* A download from an earlier run is either installed by now or abandoned. */
+        const char *dir = SDL_GetAndroidExternalStoragePath();
+        char path[512];
+        if (dir) {
+            SDL_snprintf(path, sizeof path, "%s/" UPDATE_APK_FILE, dir);
+            remove(path);
+        }
+    }
+#endif
     t = SDL_CreateThread(UpdateCheckThread, "UpdateCheck", NULL);
     if (t) SDL_DetachThread(t);
     else   SDL_SetAtomicInt(&s_state, 2);
@@ -281,4 +358,188 @@ const char *UpdateCheck_NewVersion(void)
     if (UpdateCheckOff) return NULL;
     if (SDL_GetAtomicInt(&s_state) != 2) return NULL;
     return s_newVersion[0] ? s_newVersion : NULL;
+}
+
+/* ---- Android: download and install ---------------------------------------------- */
+
+enum { UI_IDLE, UI_DOWNLOADING, UI_INSTALLING, UI_FAILED, UI_NEEDPERM };
+static SDL_AtomicInt s_installState;   /* UI_* */
+static SDL_AtomicInt s_installPct;     /* 0..100 while downloading, -1 = size unknown */
+static int s_downloaded;               /* the APK is complete on disk (install thread only) */
+
+#ifdef __ANDROID__
+static int JniOk(JNIEnv *env)
+{
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); return 0; }
+    return 1;
+}
+
+/* Downloads s_apkUrl to path, reporting progress. Redirects (GitHub serves assets
+   from another host) are followed by HttpURLConnection. */
+static int DownloadApk(JNIEnv *env, const char *path)
+{
+    char part[560];
+    jclass urlCls, connCls, inCls;
+    jobject url, conn = NULL, in = NULL;
+    jbyteArray chunk = NULL;
+    long long length, got = 0;
+    FILE *fp = NULL;
+    int ok = 0;
+
+    if ((*env)->PushLocalFrame(env, 32) < 0) { JniOk(env); return 0; }
+    urlCls  = (*env)->FindClass(env, "java/net/URL");
+    connCls = (*env)->FindClass(env, "java/net/HttpURLConnection");
+    inCls   = (*env)->FindClass(env, "java/io/InputStream");
+    if (!JniOk(env) || !urlCls || !connCls || !inCls) goto done;
+
+    url = (*env)->NewObject(env, urlCls,
+              (*env)->GetMethodID(env, urlCls, "<init>", "(Ljava/lang/String;)V"),
+              (*env)->NewStringUTF(env, s_apkUrl));
+    if (!JniOk(env) || !url) goto done;
+    conn = (*env)->CallObjectMethod(env, url,
+              (*env)->GetMethodID(env, urlCls, "openConnection", "()Ljava/net/URLConnection;"));
+    if (!JniOk(env) || !conn) goto done;
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, connCls, "setConnectTimeout", "(I)V"), UPDATE_TIMEOUT_MS);
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, connCls, "setReadTimeout", "(I)V"), 30000);
+    if (!JniOk(env)) goto disconnect;
+    if ((*env)->CallIntMethod(env, conn, (*env)->GetMethodID(env, connCls, "getResponseCode", "()I")) != 200
+        || !JniOk(env)) goto disconnect;
+    length = (*env)->CallLongMethod(env, conn,
+                 (*env)->GetMethodID(env, connCls, "getContentLengthLong", "()J"));
+    if (!JniOk(env)) goto disconnect;
+    in = (*env)->CallObjectMethod(env, conn,
+             (*env)->GetMethodID(env, connCls, "getInputStream", "()Ljava/io/InputStream;"));
+    if (!JniOk(env) || !in) goto disconnect;
+
+    SDL_snprintf(part, sizeof part, "%s.part", path);
+    fp = fopen(part, "wb");
+    if (!fp) goto disconnect;
+    chunk = (*env)->NewByteArray(env, 64 * 1024);
+    if (!chunk) { JniOk(env); goto disconnect; }
+    SDL_SetAtomicInt(&s_installPct, length > 0 ? 0 : -1);
+    {
+        jmethodID readId = (*env)->GetMethodID(env, inCls, "read", "([B)I");
+        static jbyte buf[64 * 1024];   /* one install thread at a time */
+        for (;;) {
+            jint n = (*env)->CallIntMethod(env, in, readId, chunk);
+            if (!JniOk(env)) goto disconnect;
+            if (n < 0) break;
+            if (n == 0) continue;
+            (*env)->GetByteArrayRegion(env, chunk, 0, n, buf);
+            if (fwrite(buf, 1, (size_t)n, fp) != (size_t)n) goto disconnect;
+            got += n;
+            if (length > 0) SDL_SetAtomicInt(&s_installPct, (int)(got * 100 / length));
+        }
+    }
+    (*env)->CallVoidMethod(env, in, (*env)->GetMethodID(env, inCls, "close", "()V"));
+    JniOk(env);
+    if (fclose(fp) == 0 && (length <= 0 || got == length)) {
+        fp = NULL;
+        remove(path);
+        ok = (rename(part, path) == 0);
+    }
+    fp = NULL;
+    SDL_Log("UPDATE: downloaded %lld of %lld bytes%s", got, length, ok ? "" : " - FAILED");
+
+disconnect:
+    if (fp) fclose(fp);
+    if (!ok) remove(part);
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, connCls, "disconnect", "()V"));
+    JniOk(env);
+done:
+    (*env)->PopLocalFrame(env, NULL);
+    return ok;
+}
+
+static int SDLCALL UpdateInstallThread(void *unused)
+{
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject activity;
+    jclass cls;
+    const char *dir = SDL_GetAndroidExternalStoragePath();
+    char path[512];
+    int next = UI_FAILED;
+    (void)unused;
+
+    if (!env || !dir) goto out;
+    SDL_snprintf(path, sizeof path, "%s/" UPDATE_APK_FILE, dir);
+    activity = (jobject)SDL_GetAndroidActivity();
+    if (!activity) { JniOk(env); goto out; }
+    cls = (*env)->GetObjectClass(env, activity);
+
+    /* Ask first: there is no point downloading 35 MB the installer cannot take. */
+    if (!(*env)->CallBooleanMethod(env, activity, (*env)->GetMethodID(env, cls, "updateCanInstall", "()Z"))) {
+        JniOk(env);
+        SDL_Log("UPDATE: install permission not granted yet, opening its settings page");
+        (*env)->CallVoidMethod(env, activity, (*env)->GetMethodID(env, cls, "updateRequestPermission", "()V"));
+        next = JniOk(env) ? UI_NEEDPERM : UI_FAILED;
+    } else {
+        if (!s_downloaded) {
+            SDL_SetAtomicInt(&s_installState, UI_DOWNLOADING);
+            s_downloaded = DownloadApk(env, path);
+        }
+        if (s_downloaded) {
+            jstring jpath = (*env)->NewStringUTF(env, path);
+            jboolean started = (*env)->CallBooleanMethod(env, activity,
+                (*env)->GetMethodID(env, cls, "updateInstallApk", "(Ljava/lang/String;)Z"), jpath);
+            if (JniOk(env) && started) {
+                SDL_Log("UPDATE: handed %s to the installer", path);
+                next = UI_INSTALLING;
+            }
+            (*env)->DeleteLocalRef(env, jpath);
+        }
+    }
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+out:
+    SDL_SetAtomicInt(&s_installState, next);
+    return 0;
+}
+#endif
+
+/* Whether the main menu offers "Download And Install": Android, a newer release,
+   and this build's APK in it. */
+int UpdateInstall_Available(void)
+{
+#ifdef __ANDROID__
+    return UpdateCheck_NewVersion() != NULL && s_apkUrl[0] != '\0';
+#else
+    return 0;
+#endif
+}
+
+/* The menu row was selected. Ignored while a download is running. */
+void UpdateInstall_Select(void)
+{
+#ifdef __ANDROID__
+    SDL_Thread *t;
+    if (!UpdateInstall_Available()) return;
+    if (SDL_GetAtomicInt(&s_installState) == UI_DOWNLOADING) return;
+    SDL_SetAtomicInt(&s_installState, UI_DOWNLOADING);
+    SDL_SetAtomicInt(&s_installPct, 0);
+    t = SDL_CreateThread(UpdateInstallThread, "UpdateInstall", NULL);
+    if (t) SDL_DetachThread(t);
+    else   SDL_SetAtomicInt(&s_installState, UI_FAILED);
+#endif
+}
+
+/* The row's text, which doubles as its status. */
+const char *UpdateInstall_RowText(void)
+{
+    static char text[96];
+    const char *v = UpdateCheck_NewVersion();
+    if (!v) v = "";
+    switch (SDL_GetAtomicInt(&s_installState)) {
+    case UI_DOWNLOADING: {
+        int pct = SDL_GetAtomicInt(&s_installPct);
+        if (pct >= 0) SDL_snprintf(text, sizeof text, "Downloading Version %s: %d%%", v, pct);
+        else          SDL_snprintf(text, sizeof text, "Downloading Version %s...", v);
+        break;
+    }
+    case UI_INSTALLING: SDL_snprintf(text, sizeof text, "Install Version %s Again", v); break;
+    case UI_FAILED:     SDL_snprintf(text, sizeof text, "Download Failed: Try Again"); break;
+    case UI_NEEDPERM:   SDL_snprintf(text, sizeof text, "Allowed It? Install Version %s", v); break;
+    default:            SDL_snprintf(text, sizeof text, "Download And Install Version %s", v); break;
+    }
+    return text;
 }

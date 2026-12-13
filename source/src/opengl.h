@@ -235,6 +235,15 @@ extern int   VRSittingMode;
 #define VR_HUD_OFFSET_STEP_PX  40
 extern int   VRHudOffsetX;
 extern int   VRHudOffsetY;
+/* VR Comfort & Display "Show Motion Tracker / Health And Armour / Ammo": 0 = On
+   (default), 1 = Off. Read by MaintainHUD (hud.c) and only while the headset is
+   presenting, since flat builds do not offer the rows. Profile byte VRHudHideBits. */
+extern int   VRHudHideTracker;
+extern int   VRHudHideHealth;
+extern int   VRHudHideAmmo;
+/* VR Comfort & Display "Silence Motion Tracker": 0 = No (default), 1 = Yes. Mutes the
+   tracker's click and pings and its controller pulse (hud.c). Bit 8 of VRHudHideBits. */
+extern int   VRHudSilenceTracker;
 
 /* VR render diagnostics, compiled IN. Same dev-tool pattern as the two tuners: set to 1,
  * rebuild, and the diagnostics are on with no launch argument and no config file.
@@ -282,6 +291,9 @@ extern float vr_eye_clip_off_y;
 void VR_Set2DViewport(void);
 /* Returns non-zero during 3D VR gameplay (eye FBOs active, not 2D menu/loading mode). */
 int VR_IsIn3DMode(void);
+/* True when a VR "Show ..." HUD row (VRHudHideTracker/Health/Ammo) is Off and the
+   headset is rendering, so a profile carried to a flat build never hides anything. */
+#define VR_HudElementHidden(hideFlag) ((hideFlag) && VR_IsIn3DMode())
 /* HMD horizontal heading for locomotion — ONE_FIXED (65536) scale sin/cos of game yaw.
  * Updated each frame from xr_views; pmove.c uses these to rotate movement velocity. */
 extern int xr_hmd_move_sin;

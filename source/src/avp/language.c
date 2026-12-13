@@ -265,6 +265,18 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 			case TEXTSTRING_VRHUDOFFSETX_HELP:    return "Moves the whole HUD left or right. The middle is the default.";
 			case TEXTSTRING_VRHUDOFFSETY:         return "Adjust HUD On Y Axis";
 			case TEXTSTRING_VRHUDOFFSETY_HELP:    return "Moves the whole HUD down or up. The middle is the default.";
+			case TEXTSTRING_VRHUDSHOWTRACKER:     return "Show Motion Tracker";
+			case TEXTSTRING_VRHUDSHOWTRACKER_HELP:return "Shows the Marine's motion tracker in the bottom left of the HUD.";
+			case TEXTSTRING_VRHUDSHOWHEALTH:      return "Show Health And Armour";
+			case TEXTSTRING_VRHUDSHOWHEALTH_HELP: return "Shows health and armour in the top right of the HUD. For the Predator, the health and energy bars.";
+			case TEXTSTRING_VRHUDSHOWAMMO:        return "Show Ammo";
+			case TEXTSTRING_VRHUDSHOWAMMO_HELP:   return "Shows the ammo count in the bottom right of the HUD. For the Predator, the speargun count.";
+			case TEXTSTRING_VRHUDSHOW_ON:         return "On (Default)";
+			case TEXTSTRING_VRHUDSHOW_OFF:        return "Off";
+			case TEXTSTRING_VRHUDSILENCETRACKER:     return "Silence Motion Tracker";
+			case TEXTSTRING_VRHUDSILENCETRACKER_HELP:return "Mutes the motion tracker's clicks and pings, and stops the controller pulsing when it picks something up.";
+			case TEXTSTRING_VRHUDSILENCETRACKER_NO:  return "No (Default)";
+			case TEXTSTRING_VRHUDSILENCETRACKER_YES: return "Yes";
 			case TEXTSTRING_LEFTSTICKDEADZONE:     return "Left Joystick X Deadzone";
 			case TEXTSTRING_LEFTSTICKDEADZONE_Y:   return "Left Joystick Y Deadzone";
 			case TEXTSTRING_LEFTSTICKDEADZONE_Y_HELP:return "How far the left stick must be pushed forward or back before it registers. Applies to VR controllers and to a gamepad, and stays with the left stick if the sticks are swapped.";

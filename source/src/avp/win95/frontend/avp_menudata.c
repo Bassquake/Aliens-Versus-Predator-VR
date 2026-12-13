@@ -92,6 +92,10 @@ extern int VREyeSeparationIndex;
 extern int VRSittingMode;
 extern int VRHudOffsetX;
 extern int VRHudOffsetY;
+extern int VRHudHideTracker;
+extern int VRHudHideHealth;
+extern int VRHudHideAmmo;
+extern int VRHudSilenceTracker;
 extern int HUDInsetLevel;
 /* "Swap Joysticks" - one setting, shown on General VR Configuration and on the flat
    Joystick Configuration screen. A single global rather than an array indexed by
@@ -298,6 +302,10 @@ static const AVPMENU_ELEMENT AvPMenu_VRConfig2Master[] =
 	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_HUDADJUST},	{4}, {&HUDInsetLevel},	{TEXTSTRING_HUDADJUST_1},	TEXTSTRING_HUDADJUST_HELP},
 	{AVPMENU_ELEMENT_SLIDER,		{TEXTSTRING_VRHUDOFFSETX},	{VR_HUD_OFFSET_MAX}, {&VRHudOffsetX},	{0},	TEXTSTRING_VRHUDOFFSETX_HELP},
 	{AVPMENU_ELEMENT_SLIDER,		{TEXTSTRING_VRHUDOFFSETY},	{VR_HUD_OFFSET_MAX}, {&VRHudOffsetY},	{0},	TEXTSTRING_VRHUDOFFSETY_HELP},
+	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_VRHUDSHOWTRACKER},	{1}, {&VRHudHideTracker},	{TEXTSTRING_VRHUDSHOW_ON},	TEXTSTRING_VRHUDSHOWTRACKER_HELP},
+	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_VRHUDSILENCETRACKER},	{1}, {&VRHudSilenceTracker},	{TEXTSTRING_VRHUDSILENCETRACKER_NO},	TEXTSTRING_VRHUDSILENCETRACKER_HELP},
+	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_VRHUDSHOWHEALTH},	{1}, {&VRHudHideHealth},	{TEXTSTRING_VRHUDSHOW_ON},	TEXTSTRING_VRHUDSHOWHEALTH_HELP},
+	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_VRHUDSHOWAMMO},	{1}, {&VRHudHideAmmo},	{TEXTSTRING_VRHUDSHOW_ON},	TEXTSTRING_VRHUDSHOWAMMO_HELP},
 	/* Moved here from AV Options in headset builds (2026-10-10); flat and phone keep it
 	   on AV Options. One variable, so either place edits the same setting. */
 	{AVPMENU_ELEMENT_TEXTSLIDER,	{TEXTSTRING_AVOPTIONS_ENLARGEMESSAGES},	{4}, {&EnlargeMessagesText},	{TEXTSTRING_AVOPTIONS_ENLARGEMESSAGES_OFF},	TEXTSTRING_AVOPTIONS_ENLARGEMESSAGES_HELP},
@@ -365,7 +373,12 @@ static void MakeVRConfigPage(const AVPMENU_ELEMENT *master, unsigned int count,
                     if (!isAlien) continue;
                     break;
                 case TEXTSTRING_MARINELEFTARM:
+                case TEXTSTRING_VRHUDSHOWTRACKER:  /* only the Marine has a tracker */
+                case TEXTSTRING_VRHUDSILENCETRACKER:
                     if (!isMarine) continue;
+                    break;
+                case TEXTSTRING_VRHUDSHOWAMMO:     /* the Alien has no ammo display */
+                    if (isAlien) continue;
                     break;
                 case TEXTSTRING_VRMANUALATTACKS:   /* Alien and Predator only */
                     if (isMarine) continue;

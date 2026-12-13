@@ -183,7 +183,12 @@ typedef struct
 	   2 Very Strong, 3 Off. Stored plain, since the zero every older profile has
 	   here is the default. Also taken from the front of Padding. */
 	unsigned char EnvironmentalReverbIndex;   //(was Padding)
-	char Padding[10];
+	/* VR Comfort & Display "Show Motion Tracker / Health And Armour / Ammo", as HIDE
+	   bits: 1 = tracker, 2 = health and armour, 4 = ammo. All three default to On, so
+	   the zero every older profile has here is the default. Also from Padding.
+	   Bit 8 is "Silence Motion Tracker" (default No, also zero). */
+	unsigned char VRHudHideBits;              //(was Padding)
+	char Padding[9];
 
 	int CDPlayerVolume;
 

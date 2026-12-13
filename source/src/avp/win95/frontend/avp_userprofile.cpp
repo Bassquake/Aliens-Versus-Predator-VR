@@ -82,6 +82,10 @@ extern int VREyeSeparationIndex;
 extern int VRSittingMode;
 extern int VRHudOffsetX;
 extern int VRHudOffsetY;
+extern int VRHudHideTracker;
+extern int VRHudHideHealth;
+extern int VRHudHideAmmo;
+extern int VRHudSilenceTracker;
 extern int VRVignetteStrength;
 extern int GiveAllWeaponsCheatEnabled;
 extern int GodModeCheatEnabled;
@@ -437,6 +441,10 @@ static void SetDefaultProfileOptions(AVP_USER_PROFILE *profilePtr)
 	VRSittingMode = 0;
 	VRHudOffsetX = VR_HUD_OFFSET_CENTRE;
 	VRHudOffsetY = VR_HUD_OFFSET_CENTRE;
+	VRHudHideTracker = 0;
+	VRHudHideHealth = 0;
+	VRHudHideAmmo = 0;
+	VRHudSilenceTracker = 0;
 	/* Bindings keep whatever main.c initialised them to: those ARE the defaults. */
 	VRVignetteStrength = 5; /* mid strength by default (0..10) */
 	GiveAllWeaponsCheatEnabled = 0; /* "give all weapons" cheat off by default */
@@ -616,6 +624,10 @@ extern void GetSettingsFromUserProfile(void)
 		VRHudOffsetX = VR_HUD_OFFSET_CENTRE + ox;
 		VRHudOffsetY = VR_HUD_OFFSET_CENTRE + oy;
 	}
+	VRHudHideTracker =		(UserProfilePtr->VRHudHideBits & 1) ? 1 : 0;
+	VRHudHideHealth =		(UserProfilePtr->VRHudHideBits & 2) ? 1 : 0;
+	VRHudHideAmmo =			(UserProfilePtr->VRHudHideBits & 4) ? 1 : 0;
+	VRHudSilenceTracker =	(UserProfilePtr->VRHudHideBits & 8) ? 1 : 0;
 	{
 		/* Stored as source+1; 0 means the profile predates the bindings, so that
 		   action keeps its default rather than becoming unbound. */
@@ -821,6 +833,10 @@ extern void SaveSettingsToUserProfile(AVP_USER_PROFILE *profilePtr)
 	profilePtr->SittingMode =		(unsigned char)(VRSittingMode ? 1 : 0);
 	profilePtr->HUDOffsetXY =		(unsigned char)(((VRHudOffsetX - VR_HUD_OFFSET_CENTRE) & 0x0f)
 	                                              | (((VRHudOffsetY - VR_HUD_OFFSET_CENTRE) & 0x0f) << 4));
+	profilePtr->VRHudHideBits =		(unsigned char)((VRHudHideTracker ? 1 : 0)
+	                                              | (VRHudHideHealth  ? 2 : 0)
+	                                              | (VRHudHideAmmo    ? 4 : 0)
+	                                              | (VRHudSilenceTracker ? 8 : 0));
 	{
 		int sp, i;
 		for (sp = 0; sp < VR_SPECIES_COUNT; sp++)

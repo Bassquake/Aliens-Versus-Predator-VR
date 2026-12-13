@@ -702,6 +702,10 @@ int VREyeSeparationIndex = VR_EYE_SEP_DEFAULT_INDEX;   /* VR Comfort & Display "
 int VRSittingMode = 0;                                 /* VR Comfort & Display "Sitting Mode" */
 int VRHudOffsetX = VR_HUD_OFFSET_CENTRE;               /* VR Comfort & Display "Adjust HUD On X Axis" */
 int VRHudOffsetY = VR_HUD_OFFSET_CENTRE;               /* VR Comfort & Display "Adjust HUD On Y Axis" */
+int VRHudHideTracker = 0;                              /* VR Comfort & Display "Show Motion Tracker" (0 = On) */
+int VRHudHideHealth  = 0;                              /* VR Comfort & Display "Show Health And Armour" (0 = On) */
+int VRHudHideAmmo    = 0;                              /* VR Comfort & Display "Show Ammo" (0 = On) */
+int VRHudSilenceTracker = 0;                           /* VR Comfort & Display "Silence Motion Tracker" (0 = No) */
 
 
 

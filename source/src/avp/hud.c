@@ -546,10 +546,12 @@ void MaintainHUD(void)
 
 				CheckWireFrameMode(0);
 				//flash health if invulnerable
-				if((playerStatusPtr->invulnerabilityTimer/12000 %2)==0)
+				if((playerStatusPtr->invulnerabilityTimer/12000 %2)==0 && !VR_HudElementHidden(VRHudHideHealth))
 				{
 					DisplayHealthAndArmour();
 				}
+				/* Still CALLED when hidden: it also steps the HUD_PrimaryRounds count-up,
+				   which would otherwise jump when the ammo is switched back on. */
 				DisplayMarinesAmmo();
 		  		if (ShowCrosshair) DrawMarineSights();
 				
@@ -630,7 +632,7 @@ void MaintainHUD(void)
 				//flash health if invulnerable
 				if((playerStatusPtr->invulnerabilityTimer/12000 %2)==0)
 				{
-	  				DisplayPredatorHealthAndEnergy();
+	  				DisplayPredatorHealthAndEnergy();   /* VR show/hide is inside */
 				}
 				
 				break;
@@ -666,7 +668,7 @@ void MaintainHUD(void)
 				CheckWireFrameMode(0);
 
 				//flash health if invulnerable
-				if((playerStatusPtr->invulnerabilityTimer/12000 %2)==0)
+				if((playerStatusPtr->invulnerabilityTimer/12000 %2)==0 && !VR_HudElementHidden(VRHudHideHealth))
 				{
 					DisplayHealthAndArmour();
 				}
@@ -842,9 +844,14 @@ static void DoMotionTracker(void)
 {
  	static char distanceNotLocked=1;
 	static int distance=0;
+	/* "Show Motion Tracker" Off hides the drawing only. The scan, its sound and the
+	   controller pulse carry on, so the tracker still warns without taking up the HUD. */
+	const int mtHidden = VR_HudElementHidden(VRHudHideTracker);
+	/* "Silence Motion Tracker": mutes the click and pings AND the controller pulse. */
+	const int mtSilent = VR_HudElementHidden(VRHudSilenceTracker);
 	
 	/* draw static motion tracker background, and the moving scanline */
-	BLTMotionTrackerToHUD(MTScanLineSize);
+	if (!mtHidden) BLTMotionTrackerToHUD(MTScanLineSize);
   	
 	if(distanceNotLocked) /* if MT hasn't found any contacts this scan */
 	{
@@ -859,6 +866,7 @@ static void DoMotionTracker(void)
 			{
 				int panicFactor = MUL_FIXED(nearestDistance,MOTIONTRACKER_SCALE);
 				#ifdef AVP_XR
+				if (!mtSilent)
 				{
 					extern void XR_Haptic_Left(float amplitude, float duration_ms);
 					float hapticAmp;
@@ -868,7 +876,10 @@ static void DoMotionTracker(void)
 					XR_Haptic_Left(hapticAmp, 120.0f);
 				}
 				#endif
-				if (panicFactor < 21845)
+				if (mtSilent)
+				{
+				}
+				else if (panicFactor < 21845)
 				{
 					Sound_Play(SID_TRACKER_WHEEP_HIGH,"ev",&MTSoundHandle,MOTIONTRACKERVOLUME);
 				}
@@ -934,7 +945,7 @@ static void DoMotionTracker(void)
 		{
 			MTDelayBetweenScans=0;
 		
-			Sound_Play(SID_TRACKER_CLICK,"v",MOTIONTRACKERVOLUME);
+			if (!mtSilent) Sound_Play(SID_TRACKER_CLICK,"v",MOTIONTRACKERVOLUME);
 
 			PreviousMTScanLineSize =MTScanLineSize=MOTIONTRACKER_SMALLESTSCANLINESIZE;
 			distanceNotLocked=1; /* allow MT to look for a new nearest contact distance */
@@ -993,7 +1004,7 @@ static void DoMotionTracker(void)
 			{
 				x = MUL_FIXED(x,cosPhi) - MUL_FIXED(y,sinPhi);
 
-				if(Fast2dMagnitude(x,y2)<ONE_FIXED)
+				if(!mtHidden && Fast2dMagnitude(x,y2)<ONE_FIXED)
 				{				
 					BLTMotionTrackerBlipToHUD
 					(
@@ -1264,6 +1275,9 @@ static void DisplayMarinesAmmo(void)
 	}
 
     
+	/* VR "Show Ammo" Off: the count-up above still runs, only the drawing stops. */
+	if (VR_HudElementHidden(VRHudHideAmmo)) return;
+
 	{
 		enum AMMO_ID ammo;
 
@@ -1653,6 +1667,12 @@ void DisplayPredatorHealthAndEnergy(void)
 	   the whole HUD scales together on a wide display. Keep them in step. */
 	int scale = DIV_FIXED(ScreenDescriptorBlock.SDB_Height,540);
 	int size = MUL_FIXED(51,scale);
+	/* VR "Show Health And Armour" covers the Predator's health and energy bars, and
+	   "Show Ammo" the speargun count below them. */
+	const int hideBars = VR_HudElementHidden(VRHudHideHealth);
+	if (hideBars && VR_HudElementHidden(VRHudHideAmmo)) return;
+	if (!hideBars)
+	{
 	{
 		NPC_DATA *NpcData;
 		switch (AvP.Difficulty) {
@@ -1714,7 +1734,8 @@ void DisplayPredatorHealthAndEnergy(void)
 
 		D3D_DrawHUDPredatorDigit(&charDesc,scale);
 	}
-	if (weaponPtr->WeaponIDNumber == WEAPON_PRED_RIFLE)
+	}
+	if (weaponPtr->WeaponIDNumber == WEAPON_PRED_RIFLE && !VR_HudElementHidden(VRHudHideAmmo))
 	{
 		value = weaponPtr->PrimaryRoundsRemaining>>16;
 		for (i=0; i<4; i++)
